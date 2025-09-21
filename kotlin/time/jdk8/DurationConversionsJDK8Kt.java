@@ -1,0 +1,15 @@
+package kotlin.time.jdk8
+
+import kotlin.time.Duration
+import kotlin.time.DurationKt
+import kotlin.time.DurationUnit
+
+public inline fun Duration.toJavaDuration(): java.time.Duration {
+   var var2: java.time.Duration = java.time.Duration.ofSeconds(Duration.getInWholeSeconds-impl(var0), (long)Duration.getNanosecondsComponent-impl(var0));
+   return var2;
+}
+
+public inline fun java.time.Duration.toKotlinDuration(): Duration {
+   return Duration.plus-LRDsOJo(DurationKt.toDuration(var0.getSeconds(), DurationUnit.SECONDS), DurationKt.toDuration(var0.getNano(), DurationUnit.NANOSECONDS));
+}
+

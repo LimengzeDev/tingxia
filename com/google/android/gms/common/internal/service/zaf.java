@@ -1,0 +1,10 @@
+package com.google.android.gms.common.internal.service;
+
+import com.google.android.gms.common.api.GoogleApiClient;
+import com.google.android.gms.common.api.Status;
+
+abstract class zaf extends zag<Status> {
+   public zaf(GoogleApiClient var1) {
+      super(var1);
+   }
+}

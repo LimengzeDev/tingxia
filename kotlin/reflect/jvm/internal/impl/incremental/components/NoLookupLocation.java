@@ -1,0 +1,33 @@
+package kotlin.reflect.jvm.internal.impl.incremental.components;
+
+public enum NoLookupLocation implements LookupLocation {
+   FOR_ALREADY_TRACKED,
+   FOR_DEFAULT_IMPORTS,
+   FOR_NON_TRACKED_SCOPE,
+   FOR_SCRIPT,
+   FROM_BACKEND,
+   FROM_BUILTINS,
+   FROM_DESERIALIZATION,
+   FROM_IDE,
+   FROM_JAVA_LOADER,
+   FROM_REFLECTION,
+   FROM_SYNTHETIC_SCOPE,
+   FROM_TEST,
+   WHEN_CHECK_DECLARATION_CONFLICTS,
+   WHEN_CHECK_OVERRIDES,
+   WHEN_FIND_BY_FQNAME,
+   WHEN_GET_ALL_DESCRIPTORS,
+   WHEN_GET_COMPANION_OBJECT,
+   WHEN_GET_DECLARATION_SCOPE,
+   WHEN_GET_LOCAL_VARIABLE,
+   WHEN_GET_SUPER_MEMBERS,
+   WHEN_RESOLVE_DECLARATION,
+   WHEN_RESOLVING_DEFAULT_TYPE_ARGUMENTS,
+   WHEN_TYPING;
+   private static final NoLookupLocation[] $VALUES = $values();
+
+   @Override
+   public LocationInfo getLocation() {
+      return null;
+   }
+}

@@ -1,0 +1,123 @@
+package com.google.common.hash;
+
+import com.google.common.base.Preconditions;
+import com.google.errorprone.annotations.Immutable;
+import java.io.ByteArrayOutputStream;
+import java.nio.ByteBuffer;
+import java.nio.ByteOrder;
+import java.nio.charset.Charset;
+import java.util.Arrays;
+
+@ElementTypesAreNonnullByDefault
+@Immutable
+abstract class AbstractNonStreamingHashFunction extends AbstractHashFunction {
+   @Override
+   public HashCode hashBytes(ByteBuffer var1) {
+      return this.newHasher(var1.remaining()).putBytes(var1).hash();
+   }
+
+   @Override
+   public abstract HashCode hashBytes(byte[] var1, int var2, int var3);
+
+   @Override
+   public HashCode hashInt(int var1) {
+      return this.hashBytes(ByteBuffer.allocate(4).order(ByteOrder.LITTLE_ENDIAN).putInt(var1).array());
+   }
+
+   @Override
+   public HashCode hashLong(long var1) {
+      return this.hashBytes(ByteBuffer.allocate(8).order(ByteOrder.LITTLE_ENDIAN).putLong(var1).array());
+   }
+
+   @Override
+   public HashCode hashString(CharSequence var1, Charset var2) {
+      return this.hashBytes(var1.toString().getBytes(var2));
+   }
+
+   @Override
+   public HashCode hashUnencodedChars(CharSequence var1) {
+      int var3 = var1.length();
+      ByteBuffer var4 = ByteBuffer.allocate(var3 * 2).order(ByteOrder.LITTLE_ENDIAN);
+
+      for (int var2 = 0; var2 < var3; var2++) {
+         var4.putChar(var1.charAt(var2));
+      }
+
+      return this.hashBytes(var4.array());
+   }
+
+   @Override
+   public Hasher newHasher() {
+      return this.newHasher(32);
+   }
+
+   @Override
+   public Hasher newHasher(int var1) {
+      boolean var2;
+      if (var1 >= 0) {
+         var2 = true;
+      } else {
+         var2 = false;
+      }
+
+      Preconditions.checkArgument(var2);
+      return new AbstractNonStreamingHashFunction.BufferingHasher(this, var1);
+   }
+
+   private final class BufferingHasher extends AbstractHasher {
+      final AbstractNonStreamingHashFunction.ExposedByteArrayOutputStream stream;
+      final AbstractNonStreamingHashFunction this$0;
+
+      BufferingHasher(AbstractNonStreamingHashFunction var1, int var2) {
+         this.this$0 = var1;
+         this.stream = new AbstractNonStreamingHashFunction.ExposedByteArrayOutputStream(var2);
+      }
+
+      @Override
+      public HashCode hash() {
+         return this.this$0.hashBytes(this.stream.byteArray(), 0, this.stream.length());
+      }
+
+      @Override
+      public Hasher putByte(byte var1) {
+         this.stream.write(var1);
+         return this;
+      }
+
+      @Override
+      public Hasher putBytes(ByteBuffer var1) {
+         this.stream.write(var1);
+         return this;
+      }
+
+      @Override
+      public Hasher putBytes(byte[] var1, int var2, int var3) {
+         this.stream.write(var1, var2, var3);
+         return this;
+      }
+   }
+
+   private static final class ExposedByteArrayOutputStream extends ByteArrayOutputStream {
+      ExposedByteArrayOutputStream(int var1) {
+         super(var1);
+      }
+
+      byte[] byteArray() {
+         return this.buf;
+      }
+
+      int length() {
+         return this.count;
+      }
+
+      void write(ByteBuffer var1) {
+         int var2 = var1.remaining();
+         if (this.count + var2 > this.buf.length) {
+            this.buf = Arrays.copyOf(this.buf, this.count + var2);
+         }
+
+         var1.get(this.buf, this.count, var2);
+         this.count += var2;
+      }
+   }
+}

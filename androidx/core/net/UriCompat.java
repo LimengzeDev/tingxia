@@ -1,0 +1,83 @@
+package androidx.core.net;
+
+import android.net.Uri;
+
+public final class UriCompat {
+   private UriCompat() {
+   }
+
+   public static String toSafeString(Uri var0) {
+      String var3;
+      String var5;
+      var5 = var0.getScheme();
+      String var4 = var0.getSchemeSpecificPart();
+      var3 = var4;
+      label74:
+      if (var5 != null) {
+         if (var5.equalsIgnoreCase("tel")
+            || var5.equalsIgnoreCase("sip")
+            || var5.equalsIgnoreCase("sms")
+            || var5.equalsIgnoreCase("smsto")
+            || var5.equalsIgnoreCase("mailto")
+            || var5.equalsIgnoreCase("nfc")) {
+            StringBuilder var8 = new StringBuilder(64);
+            var8.append(var5);
+            var8.append(':');
+            if (var4 != null) {
+               for (int var2 = 0; var2 < var4.length(); var2++) {
+                  char var1 = var4.charAt(var2);
+                  if (var1 != '-' && var1 != '@' && var1 != '.') {
+                     var8.append('x');
+                  } else {
+                     var8.append(var1);
+                  }
+               }
+            }
+
+            return var8.toString();
+         }
+
+         if (!var5.equalsIgnoreCase("http") && !var5.equalsIgnoreCase("https") && !var5.equalsIgnoreCase("ftp")) {
+            var3 = var4;
+            if (!var5.equalsIgnoreCase("rtsp")) {
+               break label74;
+            }
+         }
+
+         StringBuilder var6 = new StringBuilder();
+         var6.append("//");
+         var3 = var0.getHost();
+         var4 = "";
+         if (var3 != null) {
+            var3 = var0.getHost();
+         } else {
+            var3 = "";
+         }
+
+         var6.append(var3);
+         var3 = var4;
+         if (var0.getPort() != -1) {
+            StringBuilder var12 = new StringBuilder();
+            var12.append(":");
+            var12.append(var0.getPort());
+            var3 = var12.toString();
+         }
+
+         var6.append(var3);
+         var6.append("/...");
+         var3 = var6.toString();
+      }
+
+      StringBuilder var7 = new StringBuilder(64);
+      if (var5 != null) {
+         var7.append(var5);
+         var7.append(':');
+      }
+
+      if (var3 != null) {
+         var7.append(var3);
+      }
+
+      return var7.toString();
+   }
+}

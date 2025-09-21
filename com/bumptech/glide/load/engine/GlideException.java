@@ -1,0 +1,284 @@
+package com.bumptech.glide.load.engine;
+
+import android.util.Log;
+import com.bumptech.glide.load.DataSource;
+import com.bumptech.glide.load.Key;
+import java.io.IOException;
+import java.io.PrintStream;
+import java.io.PrintWriter;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Iterator;
+import java.util.List;
+
+public final class GlideException extends Exception {
+   private static final StackTraceElement[] EMPTY_ELEMENTS = new StackTraceElement[0];
+   private static final long serialVersionUID = 1L;
+   private final List<Throwable> causes;
+   private Class<?> dataClass;
+   private DataSource dataSource;
+   private String detailMessage;
+   private Exception exception;
+   private Key key;
+
+   public GlideException(String var1) {
+      this(var1, Collections.emptyList());
+   }
+
+   public GlideException(String var1, Throwable var2) {
+      this(var1, Collections.singletonList(var2));
+   }
+
+   public GlideException(String var1, List<Throwable> var2) {
+      this.detailMessage = var1;
+      this.setStackTrace(EMPTY_ELEMENTS);
+      this.causes = var2;
+   }
+
+   private void addRootCauses(Throwable var1, List<Throwable> var2) {
+      if (var1 instanceof GlideException) {
+         Iterator var3 = ((GlideException)var1).getCauses().iterator();
+
+         while (var3.hasNext()) {
+            this.addRootCauses((Throwable)var3.next(), var2);
+         }
+      } else {
+         var2.add(var1);
+      }
+   }
+
+   private static void appendCauses(List<Throwable> var0, Appendable var1) {
+      try {
+         appendCausesWrapped(var0, var1);
+      } catch (IOException var2) {
+         throw new RuntimeException(var2);
+      }
+   }
+
+   private static void appendCausesWrapped(List<Throwable> var0, Appendable var1) throws IOException {
+      int var4 = var0.size();
+      int var2 = 0;
+
+      while (var2 < var4) {
+         Appendable var5 = var1.append("Cause (");
+         int var3 = var2 + 1;
+         var5.append(String.valueOf(var3)).append(" of ").append(String.valueOf(var4)).append("): ");
+         Throwable var6 = (Throwable)var0.get(var2);
+         if (var6 instanceof GlideException) {
+            ((GlideException)var6).printStackTrace(var1);
+         } else {
+            appendExceptionMessage(var6, var1);
+         }
+
+         var2 = var3;
+      }
+   }
+
+   private static void appendExceptionMessage(Throwable var0, Appendable var1) {
+      try {
+         var1.append(var0.getClass().toString()).append(": ").append(var0.getMessage()).append('\n');
+      } catch (IOException var2) {
+         throw new RuntimeException(var0);
+      }
+   }
+
+   private void printStackTrace(Appendable var1) {
+      appendExceptionMessage(this, var1);
+      appendCauses(this.getCauses(), new GlideException.IndentedAppendable(var1));
+   }
+
+   @Override
+   public Throwable fillInStackTrace() {
+      return this;
+   }
+
+   public List<Throwable> getCauses() {
+      return this.causes;
+   }
+
+   @Override
+   public String getMessage() {
+      StringBuilder var3 = new StringBuilder(71);
+      var3.append(this.detailMessage);
+      Class var1 = this.dataClass;
+      String var2 = "";
+      String var5;
+      if (var1 != null) {
+         StringBuilder var4 = new StringBuilder();
+         var4.append(", ");
+         var4.append(this.dataClass);
+         var5 = var4.toString();
+      } else {
+         var5 = "";
+      }
+
+      var3.append(var5);
+      String var7;
+      if (this.dataSource != null) {
+         StringBuilder var6 = new StringBuilder();
+         var6.append(", ");
+         var6.append(this.dataSource);
+         var7 = var6.toString();
+      } else {
+         var7 = "";
+      }
+
+      var3.append(var7);
+      String var8 = var2;
+      if (this.key != null) {
+         StringBuilder var9 = new StringBuilder();
+         var9.append(", ");
+         var9.append(this.key);
+         var8 = var9.toString();
+      }
+
+      var3.append(var8);
+      List var10 = this.getRootCauses();
+      if (var10.isEmpty()) {
+         return var3.toString();
+      } else {
+         if (var10.size() == 1) {
+            var3.append("\nThere was 1 root cause:");
+         } else {
+            var3.append("\nThere were ");
+            var3.append(var10.size());
+            var3.append(" root causes:");
+         }
+
+         for (Throwable var11 : var10) {
+            var3.append('\n');
+            var3.append(var11.getClass().getName());
+            var3.append('(');
+            var3.append(var11.getMessage());
+            var3.append(')');
+         }
+
+         var3.append("\n call GlideException#logRootCauses(String) for more detail");
+         return var3.toString();
+      }
+   }
+
+   public Exception getOrigin() {
+      return this.exception;
+   }
+
+   public List<Throwable> getRootCauses() {
+      ArrayList var1 = new ArrayList();
+      this.addRootCauses(this, var1);
+      return var1;
+   }
+
+   public void logRootCauses(String var1) {
+      List var5 = this.getRootCauses();
+      int var4 = var5.size();
+      int var2 = 0;
+
+      while (var2 < var4) {
+         StringBuilder var6 = new StringBuilder();
+         var6.append("Root cause (");
+         int var3 = var2 + 1;
+         var6.append(var3);
+         var6.append(" of ");
+         var6.append(var4);
+         var6.append(")");
+         Log.i(var1, var6.toString(), (Throwable)var5.get(var2));
+         var2 = var3;
+      }
+   }
+
+   @Override
+   public void printStackTrace() {
+      this.printStackTrace(System.err);
+   }
+
+   @Override
+   public void printStackTrace(PrintStream var1) {
+      this.printStackTrace((Appendable)var1);
+   }
+
+   @Override
+   public void printStackTrace(PrintWriter var1) {
+      this.printStackTrace((Appendable)var1);
+   }
+
+   void setLoggingDetails(Key var1, DataSource var2) {
+      this.setLoggingDetails(var1, var2, null);
+   }
+
+   void setLoggingDetails(Key var1, DataSource var2, Class<?> var3) {
+      this.key = var1;
+      this.dataSource = var2;
+      this.dataClass = var3;
+   }
+
+   public void setOrigin(Exception var1) {
+      this.exception = var1;
+   }
+
+   private static final class IndentedAppendable implements Appendable {
+      private static final String EMPTY_SEQUENCE = "";
+      private static final String INDENT = "  ";
+      private final Appendable appendable;
+      private boolean printedNewLine = true;
+
+      IndentedAppendable(Appendable var1) {
+         this.appendable = var1;
+      }
+
+      private CharSequence safeSequence(CharSequence var1) {
+         Object var2 = var1;
+         if (var1 == null) {
+            var2 = "";
+         }
+
+         return (CharSequence)var2;
+      }
+
+      @Override
+      public Appendable append(char var1) throws IOException {
+         boolean var3 = this.printedNewLine;
+         boolean var2 = false;
+         if (var3) {
+            this.printedNewLine = false;
+            this.appendable.append("  ");
+         }
+
+         if (var1 == '\n') {
+            var2 = true;
+         }
+
+         this.printedNewLine = var2;
+         this.appendable.append(var1);
+         return this;
+      }
+
+      @Override
+      public Appendable append(CharSequence var1) throws IOException {
+         var1 = this.safeSequence(var1);
+         return this.append(var1, 0, var1.length());
+      }
+
+      @Override
+      public Appendable append(CharSequence var1, int var2, int var3) throws IOException {
+         var1 = this.safeSequence(var1);
+         boolean var4 = this.printedNewLine;
+         boolean var5 = false;
+         if (var4) {
+            this.printedNewLine = false;
+            this.appendable.append("  ");
+         }
+
+         var4 = var5;
+         if (var1.length() > 0) {
+            var4 = var5;
+            if (var1.charAt(var3 - 1) == '\n') {
+               var4 = true;
+            }
+         }
+
+         this.printedNewLine = var4;
+         this.appendable.append(var1, var2, var3);
+         return this;
+      }
+   }
+}

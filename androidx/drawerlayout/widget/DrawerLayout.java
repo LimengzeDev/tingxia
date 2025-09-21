@@ -1,0 +1,2223 @@
+package androidx.drawerlayout.widget;
+
+import android.content.Context;
+import android.content.res.TypedArray;
+import android.graphics.Canvas;
+import android.graphics.Matrix;
+import android.graphics.Paint;
+import android.graphics.Rect;
+import android.graphics.drawable.ColorDrawable;
+import android.graphics.drawable.Drawable;
+import android.os.Parcel;
+import android.os.Parcelable;
+import android.os.SystemClock;
+import android.os.Build.VERSION;
+import android.os.Parcelable.ClassLoaderCreator;
+import android.os.Parcelable.Creator;
+import android.util.AttributeSet;
+import android.view.KeyEvent;
+import android.view.MotionEvent;
+import android.view.View;
+import android.view.ViewGroup;
+import android.view.ViewParent;
+import android.view.WindowInsets;
+import android.view.View.MeasureSpec;
+import android.view.View.OnApplyWindowInsetsListener;
+import android.view.ViewGroup.MarginLayoutParams;
+import android.view.accessibility.AccessibilityEvent;
+import androidx.core.content.ContextCompat;
+import androidx.core.graphics.Insets;
+import androidx.core.graphics.drawable.DrawableCompat;
+import androidx.core.view.AccessibilityDelegateCompat;
+import androidx.core.view.GravityCompat;
+import androidx.core.view.ViewCompat;
+import androidx.core.view.WindowInsetsCompat;
+import androidx.core.view.accessibility.AccessibilityNodeInfoCompat;
+import androidx.core.view.accessibility.AccessibilityViewCommand;
+import androidx.customview.view.AbsSavedState;
+import androidx.customview.widget.Openable;
+import androidx.customview.widget.ViewDragHelper;
+import androidx.drawerlayout.R;
+import java.util.ArrayList;
+import java.util.List;
+
+public class DrawerLayout extends ViewGroup implements Openable {
+   private static final String ACCESSIBILITY_CLASS_NAME = "androidx.drawerlayout.widget.DrawerLayout";
+   private static final boolean ALLOW_EDGE_LOCK = false;
+   static final boolean CAN_HIDE_DESCENDANTS;
+   private static final boolean CHILDREN_DISALLOW_INTERCEPT = true;
+   private static final int DEFAULT_SCRIM_COLOR = -1728053248;
+   static final int[] LAYOUT_ATTRS = new int[]{16842931};
+   public static final int LOCK_MODE_LOCKED_CLOSED = 1;
+   public static final int LOCK_MODE_LOCKED_OPEN = 2;
+   public static final int LOCK_MODE_UNDEFINED = 3;
+   public static final int LOCK_MODE_UNLOCKED = 0;
+   private static final int MIN_DRAWER_MARGIN = 64;
+   private static final int MIN_FLING_VELOCITY = 400;
+   private static final int PEEK_DELAY = 160;
+   private static final boolean SET_DRAWER_SHADOW_FROM_ELEVATION;
+   public static final int STATE_DRAGGING = 1;
+   public static final int STATE_IDLE = 0;
+   public static final int STATE_SETTLING = 2;
+   private static final String TAG = "DrawerLayout";
+   private static final int[] THEME_ATTRS = new int[]{16843828};
+   private static final float TOUCH_SLOP_SENSITIVITY = 1.0F;
+   private static boolean sEdgeSizeUsingSystemGestureInsets;
+   private final AccessibilityViewCommand mActionDismiss;
+   private final DrawerLayout.ChildAccessibilityDelegate mChildAccessibilityDelegate;
+   private Rect mChildHitRect;
+   private Matrix mChildInvertedMatrix;
+   private boolean mChildrenCanceledTouch;
+   private boolean mDrawStatusBarBackground;
+   private float mDrawerElevation;
+   private int mDrawerState;
+   private boolean mFirstLayout;
+   private boolean mInLayout;
+   private float mInitialMotionX;
+   private float mInitialMotionY;
+   private Object mLastInsets;
+   private final DrawerLayout.ViewDragCallback mLeftCallback;
+   private final ViewDragHelper mLeftDragger;
+   private DrawerLayout.DrawerListener mListener;
+   private List<DrawerLayout.DrawerListener> mListeners;
+   private int mLockModeEnd;
+   private int mLockModeLeft;
+   private int mLockModeRight;
+   private int mLockModeStart;
+   private int mMinDrawerMargin;
+   private final ArrayList<View> mNonDrawerViews;
+   private final DrawerLayout.ViewDragCallback mRightCallback;
+   private final ViewDragHelper mRightDragger;
+   private int mScrimColor;
+   private float mScrimOpacity;
+   private Paint mScrimPaint;
+   private Drawable mShadowEnd;
+   private Drawable mShadowLeft;
+   private Drawable mShadowLeftResolved;
+   private Drawable mShadowRight;
+   private Drawable mShadowRightResolved;
+   private Drawable mShadowStart;
+   private Drawable mStatusBarBackground;
+   private CharSequence mTitleLeft;
+   private CharSequence mTitleRight;
+
+   static {
+      boolean var1 = true;
+      boolean var0;
+      if (VERSION.SDK_INT >= 19) {
+         var0 = true;
+      } else {
+         var0 = false;
+      }
+
+      CAN_HIDE_DESCENDANTS = var0;
+      if (VERSION.SDK_INT >= 21) {
+         var0 = true;
+      } else {
+         var0 = false;
+      }
+
+      SET_DRAWER_SHADOW_FROM_ELEVATION = var0;
+      if (VERSION.SDK_INT >= 29) {
+         var0 = var1;
+      } else {
+         var0 = false;
+      }
+
+      sEdgeSizeUsingSystemGestureInsets = var0;
+   }
+
+   public DrawerLayout(Context var1) {
+      this(var1, null);
+   }
+
+   public DrawerLayout(Context var1, AttributeSet var2) {
+      this(var1, var2, R.attr.drawerLayoutStyle);
+   }
+
+   public DrawerLayout(Context var1, AttributeSet var2, int var3) {
+      super(var1, var2, var3);
+      this.mChildAccessibilityDelegate = new DrawerLayout.ChildAccessibilityDelegate();
+      this.mScrimColor = -1728053248;
+      this.mScrimPaint = new Paint();
+      this.mFirstLayout = true;
+      this.mLockModeLeft = 3;
+      this.mLockModeRight = 3;
+      this.mLockModeStart = 3;
+      this.mLockModeEnd = 3;
+      this.mShadowStart = null;
+      this.mShadowEnd = null;
+      this.mShadowLeft = null;
+      this.mShadowRight = null;
+      this.mActionDismiss = new AccessibilityViewCommand(this) {
+         final DrawerLayout this$0;
+
+         {
+            this.this$0 = var1;
+         }
+
+         @Override
+         public boolean perform(View var1, AccessibilityViewCommand.CommandArguments var2) {
+            if (this.this$0.isDrawerOpen(var1) && this.this$0.getDrawerLockMode(var1) != 2) {
+               this.this$0.closeDrawer(var1);
+               return true;
+            } else {
+               return false;
+            }
+         }
+      };
+      this.setDescendantFocusability(262144);
+      float var4 = this.getResources().getDisplayMetrics().density;
+      this.mMinDrawerMargin = (int)(64.0F * var4 + 0.5F);
+      var4 *= 400.0F;
+      DrawerLayout.ViewDragCallback var6 = new DrawerLayout.ViewDragCallback(this, 3);
+      this.mLeftCallback = var6;
+      DrawerLayout.ViewDragCallback var5 = new DrawerLayout.ViewDragCallback(this, 5);
+      this.mRightCallback = var5;
+      ViewDragHelper var7 = ViewDragHelper.create(this, 1.0F, var6);
+      this.mLeftDragger = var7;
+      var7.setEdgeTrackingEnabled(1);
+      var7.setMinVelocity(var4);
+      var6.setDragger(var7);
+      ViewDragHelper var17 = ViewDragHelper.create(this, 1.0F, var5);
+      this.mRightDragger = var17;
+      var17.setEdgeTrackingEnabled(2);
+      var17.setMinVelocity(var4);
+      var5.setDragger(var17);
+      this.setFocusableInTouchMode(true);
+      ViewCompat.setImportantForAccessibility(this, 1);
+      ViewCompat.setAccessibilityDelegate(this, new DrawerLayout.AccessibilityDelegate(this));
+      this.setMotionEventSplittingEnabled(false);
+      label59:
+      if (!ViewCompat.getFitsSystemWindows(this)) {
+         TypedArray var14 = var1.obtainStyledAttributes(var2, R.styleable.DrawerLayout, var3, 0);
+
+         try {
+            if (var14.hasValue(R.styleable.DrawerLayout_elevation)) {
+               this.mDrawerElevation = var14.getDimension(R.styleable.DrawerLayout_elevation, 0.0F);
+            } else {
+               this.mDrawerElevation = this.getResources().getDimension(R.dimen.def_drawer_elevation);
+            }
+         } finally {
+            var14.recycle();
+         }
+
+         this.mNonDrawerViews = new ArrayList<>();
+      } else {
+         if (VERSION.SDK_INT >= 21) {
+            this.setOnApplyWindowInsetsListener(new OnApplyWindowInsetsListener(this) {
+               final DrawerLayout this$0;
+
+               {
+                  this.this$0 = var1;
+               }
+
+               public WindowInsets onApplyWindowInsets(View var1, WindowInsets var2) {
+                  DrawerLayout var4 = (DrawerLayout)var1;
+                  boolean var3;
+                  if (var2.getSystemWindowInsetTop() > 0) {
+                     var3 = true;
+                  } else {
+                     var3 = false;
+                  }
+
+                  var4.setChildInsets(var2, var3);
+                  return var2.consumeSystemWindowInsets();
+               }
+            });
+            this.setSystemUiVisibility(1280);
+            TypedArray var16 = var1.obtainStyledAttributes(THEME_ATTRS);
+
+            try {
+               this.mStatusBarBackground = var16.getDrawable(0);
+            } finally {
+               var16.recycle();
+            }
+         } else {
+            this.mStatusBarBackground = null;
+         }
+         break label59;
+      }
+   }
+
+   private boolean dispatchTransformedGenericPointerEvent(MotionEvent var1, View var2) {
+      boolean var5;
+      if (!var2.getMatrix().isIdentity()) {
+         var1 = this.getTransformedMotionEvent(var1, var2);
+         var5 = var2.dispatchGenericMotionEvent(var1);
+         var1.recycle();
+      } else {
+         float var4 = (float)(this.getScrollX() - var2.getLeft());
+         float var3 = (float)(this.getScrollY() - var2.getTop());
+         var1.offsetLocation(var4, var3);
+         var5 = var2.dispatchGenericMotionEvent(var1);
+         var1.offsetLocation(-var4, -var3);
+      }
+
+      return var5;
+   }
+
+   private MotionEvent getTransformedMotionEvent(MotionEvent var1, View var2) {
+      float var3 = (float)(this.getScrollX() - var2.getLeft());
+      float var4 = (float)(this.getScrollY() - var2.getTop());
+      var1 = MotionEvent.obtain(var1);
+      var1.offsetLocation(var3, var4);
+      Matrix var6 = var2.getMatrix();
+      if (!var6.isIdentity()) {
+         if (this.mChildInvertedMatrix == null) {
+            this.mChildInvertedMatrix = new Matrix();
+         }
+
+         var6.invert(this.mChildInvertedMatrix);
+         var1.transform(this.mChildInvertedMatrix);
+      }
+
+      return var1;
+   }
+
+   static String gravityToString(int var0) {
+      if ((var0 & 3) == 3) {
+         return "LEFT";
+      } else {
+         return (var0 & 5) == 5 ? "RIGHT" : Integer.toHexString(var0);
+      }
+   }
+
+   private static boolean hasOpaqueBackground(View var0) {
+      Drawable var3 = var0.getBackground();
+      boolean var2 = false;
+      boolean var1 = var2;
+      if (var3 != null) {
+         var1 = var2;
+         if (var3.getOpacity() == -1) {
+            var1 = true;
+         }
+      }
+
+      return var1;
+   }
+
+   private boolean hasPeekingDrawer() {
+      int var2 = this.getChildCount();
+
+      for (int var1 = 0; var1 < var2; var1++) {
+         if (((DrawerLayout.LayoutParams)this.getChildAt(var1).getLayoutParams()).isPeeking) {
+            return true;
+         }
+      }
+
+      return false;
+   }
+
+   private boolean hasVisibleDrawer() {
+      boolean var1;
+      if (this.findVisibleDrawer() != null) {
+         var1 = true;
+      } else {
+         var1 = false;
+      }
+
+      return var1;
+   }
+
+   static boolean includeChildForAccessibility(View var0) {
+      boolean var1;
+      if (ViewCompat.getImportantForAccessibility(var0) != 4 && ViewCompat.getImportantForAccessibility(var0) != 2) {
+         var1 = true;
+      } else {
+         var1 = false;
+      }
+
+      return var1;
+   }
+
+   private boolean isInBoundsOfChild(float var1, float var2, View var3) {
+      if (this.mChildHitRect == null) {
+         this.mChildHitRect = new Rect();
+      }
+
+      var3.getHitRect(this.mChildHitRect);
+      return this.mChildHitRect.contains((int)var1, (int)var2);
+   }
+
+   private void mirror(Drawable var1, int var2) {
+      if (var1 != null && DrawableCompat.isAutoMirrored(var1)) {
+         DrawableCompat.setLayoutDirection(var1, var2);
+      }
+   }
+
+   private Drawable resolveLeftShadow() {
+      int var1 = ViewCompat.getLayoutDirection(this);
+      if (var1 == 0) {
+         Drawable var2 = this.mShadowStart;
+         if (var2 != null) {
+            this.mirror(var2, var1);
+            return this.mShadowStart;
+         }
+      } else {
+         Drawable var3 = this.mShadowEnd;
+         if (var3 != null) {
+            this.mirror(var3, var1);
+            return this.mShadowEnd;
+         }
+      }
+
+      return this.mShadowLeft;
+   }
+
+   private Drawable resolveRightShadow() {
+      int var1 = ViewCompat.getLayoutDirection(this);
+      if (var1 == 0) {
+         Drawable var2 = this.mShadowEnd;
+         if (var2 != null) {
+            this.mirror(var2, var1);
+            return this.mShadowEnd;
+         }
+      } else {
+         Drawable var3 = this.mShadowStart;
+         if (var3 != null) {
+            this.mirror(var3, var1);
+            return this.mShadowStart;
+         }
+      }
+
+      return this.mShadowRight;
+   }
+
+   private void resolveShadowDrawables() {
+      if (!SET_DRAWER_SHADOW_FROM_ELEVATION) {
+         this.mShadowLeftResolved = this.resolveLeftShadow();
+         this.mShadowRightResolved = this.resolveRightShadow();
+      }
+   }
+
+   private void updateChildAccessibilityAction(View var1) {
+      ViewCompat.removeAccessibilityAction(var1, AccessibilityNodeInfoCompat.AccessibilityActionCompat.ACTION_DISMISS.getId());
+      if (this.isDrawerOpen(var1) && this.getDrawerLockMode(var1) != 2) {
+         ViewCompat.replaceAccessibilityAction(var1, AccessibilityNodeInfoCompat.AccessibilityActionCompat.ACTION_DISMISS, null, this.mActionDismiss);
+      }
+   }
+
+   private void updateChildrenImportantForAccessibility(View var1, boolean var2) {
+      int var4 = this.getChildCount();
+
+      for (int var3 = 0; var3 < var4; var3++) {
+         View var5 = this.getChildAt(var3);
+         if ((var2 || this.isDrawerView(var5)) && (!var2 || var5 != var1)) {
+            ViewCompat.setImportantForAccessibility(var5, 4);
+         } else {
+            ViewCompat.setImportantForAccessibility(var5, 1);
+         }
+      }
+   }
+
+   public void addDrawerListener(DrawerLayout.DrawerListener var1) {
+      if (var1 != null) {
+         if (this.mListeners == null) {
+            this.mListeners = new ArrayList<>();
+         }
+
+         this.mListeners.add(var1);
+      }
+   }
+
+   public void addFocusables(ArrayList<View> var1, int var2, int var3) {
+      if (this.getDescendantFocusability() != 393216) {
+         int var7 = this.getChildCount();
+         byte var6 = 0;
+         int var4 = 0;
+
+         boolean var5;
+         for (var5 = 0; var4 < var7; var4++) {
+            View var8 = this.getChildAt(var4);
+            if (this.isDrawerView(var8)) {
+               if (this.isDrawerOpen(var8)) {
+                  var8.addFocusables(var1, var2, var3);
+                  var5 = 1;
+               }
+            } else {
+               this.mNonDrawerViews.add(var8);
+            }
+         }
+
+         if (!var5) {
+            var5 = this.mNonDrawerViews.size();
+
+            for (int var9 = var6; var9 < var5; var9++) {
+               View var11 = this.mNonDrawerViews.get(var9);
+               if (var11.getVisibility() == 0) {
+                  var11.addFocusables(var1, var2, var3);
+               }
+            }
+         }
+
+         this.mNonDrawerViews.clear();
+      }
+   }
+
+   public void addView(View var1, int var2, android.view.ViewGroup.LayoutParams var3) {
+      super.addView(var1, var2, var3);
+      if (this.findOpenDrawer() == null && !this.isDrawerView(var1)) {
+         ViewCompat.setImportantForAccessibility(var1, 1);
+      } else {
+         ViewCompat.setImportantForAccessibility(var1, 4);
+      }
+
+      if (!CAN_HIDE_DESCENDANTS) {
+         ViewCompat.setAccessibilityDelegate(var1, this.mChildAccessibilityDelegate);
+      }
+   }
+
+   void cancelChildViewTouch() {
+      if (!this.mChildrenCanceledTouch) {
+         long var3 = SystemClock.uptimeMillis();
+         MotionEvent var5 = MotionEvent.obtain(var3, var3, 3, 0.0F, 0.0F, 0);
+         int var2 = this.getChildCount();
+
+         for (int var1 = 0; var1 < var2; var1++) {
+            this.getChildAt(var1).dispatchTouchEvent(var5);
+         }
+
+         var5.recycle();
+         this.mChildrenCanceledTouch = true;
+      }
+   }
+
+   boolean checkDrawerViewAbsoluteGravity(View var1, int var2) {
+      boolean var3;
+      if ((this.getDrawerViewAbsoluteGravity(var1) & var2) == var2) {
+         var3 = true;
+      } else {
+         var3 = false;
+      }
+
+      return var3;
+   }
+
+   protected boolean checkLayoutParams(android.view.ViewGroup.LayoutParams var1) {
+      boolean var2;
+      if (var1 instanceof DrawerLayout.LayoutParams && super.checkLayoutParams(var1)) {
+         var2 = true;
+      } else {
+         var2 = false;
+      }
+
+      return var2;
+   }
+
+   @Override
+   public void close() {
+      this.closeDrawer(8388611);
+   }
+
+   public void closeDrawer(int var1) {
+      this.closeDrawer(var1, true);
+   }
+
+   public void closeDrawer(int var1, boolean var2) {
+      View var3 = this.findDrawerWithGravity(var1);
+      if (var3 != null) {
+         this.closeDrawer(var3, var2);
+      } else {
+         StringBuilder var4 = new StringBuilder();
+         var4.append("No drawer view found with gravity ");
+         var4.append(gravityToString(var1));
+         throw new IllegalArgumentException(var4.toString());
+      }
+   }
+
+   public void closeDrawer(View var1) {
+      this.closeDrawer(var1, true);
+   }
+
+   public void closeDrawer(View var1, boolean var2) {
+      if (this.isDrawerView(var1)) {
+         DrawerLayout.LayoutParams var4 = (DrawerLayout.LayoutParams)var1.getLayoutParams();
+         if (this.mFirstLayout) {
+            var4.onScreen = 0.0F;
+            var4.openState = 0;
+         } else if (var2) {
+            var4.openState |= 4;
+            if (this.checkDrawerViewAbsoluteGravity(var1, 3)) {
+               this.mLeftDragger.smoothSlideViewTo(var1, -var1.getWidth(), var1.getTop());
+            } else {
+               this.mRightDragger.smoothSlideViewTo(var1, this.getWidth(), var1.getTop());
+            }
+         } else {
+            this.moveDrawerToOffset(var1, 0.0F);
+            this.updateDrawerState(0, var1);
+            var1.setVisibility(4);
+         }
+
+         this.invalidate();
+      } else {
+         StringBuilder var3 = new StringBuilder();
+         var3.append("View ");
+         var3.append(var1);
+         var3.append(" is not a sliding drawer");
+         throw new IllegalArgumentException(var3.toString());
+      }
+   }
+
+   public void closeDrawers() {
+      this.closeDrawers(false);
+   }
+
+   void closeDrawers(boolean var1) {
+      int var5 = this.getChildCount();
+      int var3 = 0;
+      boolean var2 = false;
+
+      while (var3 < var5) {
+         View var8 = this.getChildAt(var3);
+         DrawerLayout.LayoutParams var7 = (DrawerLayout.LayoutParams)var8.getLayoutParams();
+         int var4 = var2;
+         if (this.isDrawerView(var8)) {
+            if (var1 && !var7.isPeeking) {
+               var4 = var2;
+            } else {
+               var4 = var8.getWidth();
+               boolean var6;
+               if (this.checkDrawerViewAbsoluteGravity(var8, 3)) {
+                  var6 = this.mLeftDragger.smoothSlideViewTo(var8, -var4, var8.getTop());
+               } else {
+                  var6 = this.mRightDragger.smoothSlideViewTo(var8, this.getWidth(), var8.getTop());
+               }
+
+               var4 = var2 | var6;
+               var7.isPeeking = false;
+            }
+         }
+
+         var3++;
+         var2 = (boolean)var4;
+      }
+
+      this.mLeftCallback.removeCallbacks();
+      this.mRightCallback.removeCallbacks();
+      if (var2) {
+         this.invalidate();
+      }
+   }
+
+   public void computeScroll() {
+      int var3 = this.getChildCount();
+      float var1 = 0.0F;
+
+      for (int var2 = 0; var2 < var3; var2++) {
+         var1 = Math.max(var1, ((DrawerLayout.LayoutParams)this.getChildAt(var2).getLayoutParams()).onScreen);
+      }
+
+      this.mScrimOpacity = var1;
+      boolean var5 = this.mLeftDragger.continueSettling(true);
+      boolean var4 = this.mRightDragger.continueSettling(true);
+      if (var5 || var4) {
+         ViewCompat.postInvalidateOnAnimation(this);
+      }
+   }
+
+   public boolean dispatchGenericMotionEvent(MotionEvent var1) {
+      if ((var1.getSource() & 2) != 0 && var1.getAction() != 10 && !(this.mScrimOpacity <= 0.0F)) {
+         int var4 = this.getChildCount();
+         if (var4 != 0) {
+            float var2 = var1.getX();
+            float var3 = var1.getY();
+            var4--;
+
+            while (var4 >= 0) {
+               View var5 = this.getChildAt(var4);
+               if (this.isInBoundsOfChild(var2, var3, var5) && !this.isContentView(var5) && this.dispatchTransformedGenericPointerEvent(var1, var5)) {
+                  return true;
+               }
+
+               var4--;
+            }
+         }
+
+         return false;
+      } else {
+         return super.dispatchGenericMotionEvent(var1);
+      }
+   }
+
+   void dispatchOnDrawerClosed(View var1) {
+      DrawerLayout.LayoutParams var3 = (DrawerLayout.LayoutParams)var1.getLayoutParams();
+      if ((var3.openState & 1) == 1) {
+         var3.openState = 0;
+         List var5 = this.mListeners;
+         if (var5 != null) {
+            for (int var2 = var5.size() - 1; var2 >= 0; var2--) {
+               this.mListeners.get(var2).onDrawerClosed(var1);
+            }
+         }
+
+         this.updateChildrenImportantForAccessibility(var1, false);
+         this.updateChildAccessibilityAction(var1);
+         if (this.hasWindowFocus()) {
+            var1 = this.getRootView();
+            if (var1 != null) {
+               var1.sendAccessibilityEvent(32);
+            }
+         }
+      }
+   }
+
+   void dispatchOnDrawerOpened(View var1) {
+      DrawerLayout.LayoutParams var3 = (DrawerLayout.LayoutParams)var1.getLayoutParams();
+      if ((var3.openState & 1) == 0) {
+         var3.openState = 1;
+         List var4 = this.mListeners;
+         if (var4 != null) {
+            for (int var2 = var4.size() - 1; var2 >= 0; var2--) {
+               this.mListeners.get(var2).onDrawerOpened(var1);
+            }
+         }
+
+         this.updateChildrenImportantForAccessibility(var1, true);
+         this.updateChildAccessibilityAction(var1);
+         if (this.hasWindowFocus()) {
+            this.sendAccessibilityEvent(32);
+         }
+      }
+   }
+
+   void dispatchOnDrawerSlide(View var1, float var2) {
+      List var4 = this.mListeners;
+      if (var4 != null) {
+         for (int var3 = var4.size() - 1; var3 >= 0; var3--) {
+            this.mListeners.get(var3).onDrawerSlide(var1, var2);
+         }
+      }
+   }
+
+   protected boolean drawChild(Canvas var1, View var2, long var3) {
+      int var13 = this.getHeight();
+      boolean var16 = this.isContentView(var2);
+      int var6 = this.getWidth();
+      int var12 = var1.save();
+      int var8 = 0;
+      int var7 = var6;
+      if (var16) {
+         int var14 = this.getChildCount();
+         var8 = 0;
+         var7 = 0;
+
+         while (var8 < var14) {
+            View var17 = this.getChildAt(var8);
+            int var9 = var6;
+            int var10 = var7;
+            if (var17 != var2) {
+               var9 = var6;
+               var10 = var7;
+               if (var17.getVisibility() == 0) {
+                  var9 = var6;
+                  var10 = var7;
+                  if (hasOpaqueBackground(var17)) {
+                     var9 = var6;
+                     var10 = var7;
+                     if (this.isDrawerView(var17)) {
+                        if (var17.getHeight() < var13) {
+                           var9 = var6;
+                           var10 = var7;
+                        } else if (this.checkDrawerViewAbsoluteGravity(var17, 3)) {
+                           int var11 = var17.getRight();
+                           var9 = var6;
+                           var10 = var7;
+                           if (var11 > var7) {
+                              var10 = var11;
+                              var9 = var6;
+                           }
+                        } else {
+                           int var31 = var17.getLeft();
+                           var9 = var6;
+                           var10 = var7;
+                           if (var31 < var6) {
+                              var9 = var31;
+                              var10 = var7;
+                           }
+                        }
+                     }
+                  }
+               }
+            }
+
+            var8++;
+            var6 = var9;
+            var7 = var10;
+         }
+
+         var1.clipRect(var7, 0, var6, this.getHeight());
+         var8 = var7;
+         var7 = var6;
+      }
+
+      boolean var15 = super.drawChild(var1, var2, var3);
+      var1.restoreToCount(var12);
+      float var5 = this.mScrimOpacity;
+      if (var5 > 0.0F && var16) {
+         var6 = this.mScrimColor;
+         int var30 = (int)((float)((0xFF000000 & var6) >>> 24) * var5);
+         this.mScrimPaint.setColor(var6 & 16777215 | var30 << 24);
+         var1.drawRect((float)var8, 0.0F, (float)var7, (float)this.getHeight(), this.mScrimPaint);
+      } else if (this.mShadowLeftResolved != null && this.checkDrawerViewAbsoluteGravity(var2, 3)) {
+         var7 = this.mShadowLeftResolved.getIntrinsicWidth();
+         var8 = var2.getRight();
+         var6 = this.mLeftDragger.getEdgeSize();
+         var5 = Math.max(0.0F, Math.min((float)var8 / (float)var6, 1.0F));
+         this.mShadowLeftResolved.setBounds(var8, var2.getTop(), var7 + var8, var2.getBottom());
+         this.mShadowLeftResolved.setAlpha((int)(var5 * 255.0F));
+         this.mShadowLeftResolved.draw(var1);
+      } else if (this.mShadowRightResolved != null && this.checkDrawerViewAbsoluteGravity(var2, 5)) {
+         var8 = this.mShadowRightResolved.getIntrinsicWidth();
+         var6 = var2.getLeft();
+         var7 = this.getWidth();
+         int var29 = this.mRightDragger.getEdgeSize();
+         var5 = Math.max(0.0F, Math.min((float)(var7 - var6) / (float)var29, 1.0F));
+         this.mShadowRightResolved.setBounds(var6 - var8, var2.getTop(), var6, var2.getBottom());
+         this.mShadowRightResolved.setAlpha((int)(var5 * 255.0F));
+         this.mShadowRightResolved.draw(var1);
+      }
+
+      return var15;
+   }
+
+   View findDrawerWithGravity(int var1) {
+      int var3 = GravityCompat.getAbsoluteGravity(var1, ViewCompat.getLayoutDirection(this));
+      int var2 = this.getChildCount();
+
+      for (int var5 = 0; var5 < var2; var5++) {
+         View var4 = this.getChildAt(var5);
+         if ((this.getDrawerViewAbsoluteGravity(var4) & 7) == (var3 & 7)) {
+            return var4;
+         }
+      }
+
+      return null;
+   }
+
+   View findOpenDrawer() {
+      int var2 = this.getChildCount();
+
+      for (int var1 = 0; var1 < var2; var1++) {
+         View var3 = this.getChildAt(var1);
+         if ((((DrawerLayout.LayoutParams)var3.getLayoutParams()).openState & 1) == 1) {
+            return var3;
+         }
+      }
+
+      return null;
+   }
+
+   View findVisibleDrawer() {
+      int var2 = this.getChildCount();
+
+      for (int var1 = 0; var1 < var2; var1++) {
+         View var3 = this.getChildAt(var1);
+         if (this.isDrawerView(var3) && this.isDrawerVisible(var3)) {
+            return var3;
+         }
+      }
+
+      return null;
+   }
+
+   protected android.view.ViewGroup.LayoutParams generateDefaultLayoutParams() {
+      return new DrawerLayout.LayoutParams(-1, -1);
+   }
+
+   public android.view.ViewGroup.LayoutParams generateLayoutParams(AttributeSet var1) {
+      return new DrawerLayout.LayoutParams(this.getContext(), var1);
+   }
+
+   protected android.view.ViewGroup.LayoutParams generateLayoutParams(android.view.ViewGroup.LayoutParams var1) {
+      DrawerLayout.LayoutParams var2;
+      if (var1 instanceof DrawerLayout.LayoutParams) {
+         var2 = new DrawerLayout.LayoutParams((DrawerLayout.LayoutParams)var1);
+      } else if (var1 instanceof MarginLayoutParams) {
+         var2 = new DrawerLayout.LayoutParams((MarginLayoutParams)var1);
+      } else {
+         var2 = new DrawerLayout.LayoutParams(var1);
+      }
+
+      return var2;
+   }
+
+   public float getDrawerElevation() {
+      return SET_DRAWER_SHADOW_FROM_ELEVATION ? this.mDrawerElevation : 0.0F;
+   }
+
+   public int getDrawerLockMode(int var1) {
+      int var2 = ViewCompat.getLayoutDirection(this);
+      if (var1 != 3) {
+         if (var1 != 5) {
+            if (var1 != 8388611) {
+               if (var1 == 8388613) {
+                  var1 = this.mLockModeEnd;
+                  if (var1 != 3) {
+                     return var1;
+                  }
+
+                  if (var2 == 0) {
+                     var1 = this.mLockModeRight;
+                  } else {
+                     var1 = this.mLockModeLeft;
+                  }
+
+                  if (var1 != 3) {
+                     return var1;
+                  }
+               }
+            } else {
+               var1 = this.mLockModeStart;
+               if (var1 != 3) {
+                  return var1;
+               }
+
+               if (var2 == 0) {
+                  var1 = this.mLockModeLeft;
+               } else {
+                  var1 = this.mLockModeRight;
+               }
+
+               if (var1 != 3) {
+                  return var1;
+               }
+            }
+         } else {
+            var1 = this.mLockModeRight;
+            if (var1 != 3) {
+               return var1;
+            }
+
+            if (var2 == 0) {
+               var1 = this.mLockModeEnd;
+            } else {
+               var1 = this.mLockModeStart;
+            }
+
+            if (var1 != 3) {
+               return var1;
+            }
+         }
+      } else {
+         var1 = this.mLockModeLeft;
+         if (var1 != 3) {
+            return var1;
+         }
+
+         if (var2 == 0) {
+            var1 = this.mLockModeStart;
+         } else {
+            var1 = this.mLockModeEnd;
+         }
+
+         if (var1 != 3) {
+            return var1;
+         }
+      }
+
+      return 0;
+   }
+
+   public int getDrawerLockMode(View var1) {
+      if (this.isDrawerView(var1)) {
+         return this.getDrawerLockMode(((DrawerLayout.LayoutParams)var1.getLayoutParams()).gravity);
+      } else {
+         StringBuilder var2 = new StringBuilder();
+         var2.append("View ");
+         var2.append(var1);
+         var2.append(" is not a drawer");
+         throw new IllegalArgumentException(var2.toString());
+      }
+   }
+
+   public CharSequence getDrawerTitle(int var1) {
+      var1 = GravityCompat.getAbsoluteGravity(var1, ViewCompat.getLayoutDirection(this));
+      if (var1 == 3) {
+         return this.mTitleLeft;
+      } else {
+         return var1 == 5 ? this.mTitleRight : null;
+      }
+   }
+
+   int getDrawerViewAbsoluteGravity(View var1) {
+      return GravityCompat.getAbsoluteGravity(((DrawerLayout.LayoutParams)var1.getLayoutParams()).gravity, ViewCompat.getLayoutDirection(this));
+   }
+
+   float getDrawerViewOffset(View var1) {
+      return ((DrawerLayout.LayoutParams)var1.getLayoutParams()).onScreen;
+   }
+
+   public Drawable getStatusBarBackgroundDrawable() {
+      return this.mStatusBarBackground;
+   }
+
+   boolean isContentView(View var1) {
+      boolean var2;
+      if (((DrawerLayout.LayoutParams)var1.getLayoutParams()).gravity == 0) {
+         var2 = true;
+      } else {
+         var2 = false;
+      }
+
+      return var2;
+   }
+
+   public boolean isDrawerOpen(int var1) {
+      View var2 = this.findDrawerWithGravity(var1);
+      return var2 != null ? this.isDrawerOpen(var2) : false;
+   }
+
+   public boolean isDrawerOpen(View var1) {
+      if (this.isDrawerView(var1)) {
+         int var2 = ((DrawerLayout.LayoutParams)var1.getLayoutParams()).openState;
+         boolean var3 = true;
+         if ((var2 & 1) != 1) {
+            var3 = false;
+         }
+
+         return var3;
+      } else {
+         StringBuilder var4 = new StringBuilder();
+         var4.append("View ");
+         var4.append(var1);
+         var4.append(" is not a drawer");
+         throw new IllegalArgumentException(var4.toString());
+      }
+   }
+
+   boolean isDrawerView(View var1) {
+      int var2 = GravityCompat.getAbsoluteGravity(((DrawerLayout.LayoutParams)var1.getLayoutParams()).gravity, ViewCompat.getLayoutDirection(var1));
+      return (var2 & 3) != 0 ? true : (var2 & 5) != 0;
+   }
+
+   public boolean isDrawerVisible(int var1) {
+      View var2 = this.findDrawerWithGravity(var1);
+      return var2 != null ? this.isDrawerVisible(var2) : false;
+   }
+
+   public boolean isDrawerVisible(View var1) {
+      if (this.isDrawerView(var1)) {
+         boolean var2;
+         if (((DrawerLayout.LayoutParams)var1.getLayoutParams()).onScreen > 0.0F) {
+            var2 = true;
+         } else {
+            var2 = false;
+         }
+
+         return var2;
+      } else {
+         StringBuilder var3 = new StringBuilder();
+         var3.append("View ");
+         var3.append(var1);
+         var3.append(" is not a drawer");
+         throw new IllegalArgumentException(var3.toString());
+      }
+   }
+
+   @Override
+   public boolean isOpen() {
+      return this.isDrawerOpen(8388611);
+   }
+
+   void moveDrawerToOffset(View var1, float var2) {
+      float var4 = this.getDrawerViewOffset(var1);
+      float var3 = (float)var1.getWidth();
+      int var5 = (int)(var4 * var3);
+      var5 = (int)(var3 * var2) - var5;
+      if (!this.checkDrawerViewAbsoluteGravity(var1, 3)) {
+         var5 = -var5;
+      }
+
+      var1.offsetLeftAndRight(var5);
+      this.setDrawerViewOffset(var1, var2);
+   }
+
+   protected void onAttachedToWindow() {
+      super.onAttachedToWindow();
+      this.mFirstLayout = true;
+   }
+
+   protected void onDetachedFromWindow() {
+      super.onDetachedFromWindow();
+      this.mFirstLayout = true;
+   }
+
+   public void onDraw(Canvas var1) {
+      super.onDraw(var1);
+      if (this.mDrawStatusBarBackground && this.mStatusBarBackground != null) {
+         int var2;
+         label17: {
+            if (VERSION.SDK_INT >= 21) {
+               Object var3 = this.mLastInsets;
+               if (var3 != null) {
+                  var2 = ((WindowInsets)var3).getSystemWindowInsetTop();
+                  break label17;
+               }
+            }
+
+            var2 = 0;
+         }
+
+         if (var2 > 0) {
+            this.mStatusBarBackground.setBounds(0, 0, this.getWidth(), var2);
+            this.mStatusBarBackground.draw(var1);
+         }
+      }
+   }
+
+   public boolean onInterceptTouchEvent(MotionEvent var1) {
+      int var4 = var1.getActionMasked();
+      boolean var7 = this.mLeftDragger.shouldInterceptTouchEvent(var1);
+      boolean var8 = this.mRightDragger.shouldInterceptTouchEvent(var1);
+      boolean var6 = true;
+      boolean var10;
+      if (var4 != 0) {
+         label43: {
+            if (var4 != 1) {
+               if (var4 == 2) {
+                  if (this.mLeftDragger.checkTouchSlop(3)) {
+                     this.mLeftCallback.removeCallbacks();
+                     this.mRightCallback.removeCallbacks();
+                  }
+                  break label43;
+               }
+
+               if (var4 != 3) {
+                  break label43;
+               }
+            }
+
+            this.closeDrawers(true);
+            this.mChildrenCanceledTouch = false;
+         }
+
+         var10 = false;
+      } else {
+         label36: {
+            float var2 = var1.getX();
+            float var3 = var1.getY();
+            this.mInitialMotionX = var2;
+            this.mInitialMotionY = var3;
+            if (this.mScrimOpacity > 0.0F) {
+               View var9 = this.mLeftDragger.findTopChildUnder((int)var2, (int)var3);
+               if (var9 != null && this.isContentView(var9)) {
+                  var10 = true;
+                  break label36;
+               }
+            }
+
+            var10 = false;
+         }
+
+         this.mChildrenCanceledTouch = false;
+      }
+
+      boolean var5 = var6;
+      if (!(var7 | var8)) {
+         var5 = var6;
+         if (!var10) {
+            var5 = var6;
+            if (!this.hasPeekingDrawer()) {
+               if (this.mChildrenCanceledTouch) {
+                  var5 = var6;
+               } else {
+                  var5 = false;
+               }
+            }
+         }
+      }
+
+      return var5;
+   }
+
+   public boolean onKeyDown(int var1, KeyEvent var2) {
+      if (var1 == 4 && this.hasVisibleDrawer()) {
+         var2.startTracking();
+         return true;
+      } else {
+         return super.onKeyDown(var1, var2);
+      }
+   }
+
+   public boolean onKeyUp(int var1, KeyEvent var2) {
+      if (var1 == 4) {
+         View var4 = this.findVisibleDrawer();
+         if (var4 != null && this.getDrawerLockMode(var4) == 0) {
+            this.closeDrawers();
+         }
+
+         boolean var3;
+         if (var4 != null) {
+            var3 = true;
+         } else {
+            var3 = false;
+         }
+
+         return var3;
+      } else {
+         return super.onKeyUp(var1, var2);
+      }
+   }
+
+   protected void onLayout(boolean var1, int var2, int var3, int var4, int var5) {
+      this.mInLayout = true;
+      int var11 = var4 - var2;
+      int var10 = this.getChildCount();
+
+      for (int var22 = 0; var22 < var10; var22++) {
+         View var15 = this.getChildAt(var22);
+         if (var15.getVisibility() != 8) {
+            DrawerLayout.LayoutParams var16 = (DrawerLayout.LayoutParams)var15.getLayoutParams();
+            if (this.isContentView(var15)) {
+               var15.layout(var16.leftMargin, var16.topMargin, var16.leftMargin + var15.getMeasuredWidth(), var16.topMargin + var15.getMeasuredHeight());
+            } else {
+               int var12 = var15.getMeasuredWidth();
+               int var13 = var15.getMeasuredHeight();
+               int var7;
+               float var23;
+               if (this.checkDrawerViewAbsoluteGravity(var15, 3)) {
+                  var2 = -var12;
+                  var23 = (float)var12;
+                  var7 = var2 + (int)(var16.onScreen * var23);
+                  var23 = (float)(var12 + var7) / var23;
+               } else {
+                  var23 = (float)var12;
+                  var7 = var11 - (int)(var16.onScreen * var23);
+                  var23 = (float)(var11 - var7) / var23;
+               }
+
+               boolean var8;
+               if (var23 != var16.onScreen) {
+                  var8 = true;
+               } else {
+                  var8 = false;
+               }
+
+               var2 = var16.gravity & 112;
+               if (var2 != 16) {
+                  if (var2 != 80) {
+                     var15.layout(var7, var16.topMargin, var12 + var7, var16.topMargin + var13);
+                  } else {
+                     var2 = var5 - var3;
+                     var15.layout(var7, var2 - var16.bottomMargin - var15.getMeasuredHeight(), var12 + var7, var2 - var16.bottomMargin);
+                  }
+               } else {
+                  int var14 = var5 - var3;
+                  int var9 = (var14 - var13) / 2;
+                  if (var9 < var16.topMargin) {
+                     var2 = var16.topMargin;
+                  } else {
+                     var2 = var9;
+                     if (var9 + var13 > var14 - var16.bottomMargin) {
+                        var2 = var14 - var16.bottomMargin - var13;
+                     }
+                  }
+
+                  var15.layout(var7, var2, var12 + var7, var13 + var2);
+               }
+
+               if (var8) {
+                  this.setDrawerViewOffset(var15, var23);
+               }
+
+               byte var21;
+               if (var16.onScreen > 0.0F) {
+                  var21 = 0;
+               } else {
+                  var21 = 4;
+               }
+
+               if (var15.getVisibility() != var21) {
+                  var15.setVisibility(var21);
+               }
+            }
+         }
+      }
+
+      if (sEdgeSizeUsingSystemGestureInsets) {
+         WindowInsets var25 = this.getRootWindowInsets();
+         if (var25 != null) {
+            Insets var26 = WindowInsetsCompat.toWindowInsetsCompat(var25).getSystemGestureInsets();
+            ViewDragHelper var27 = this.mLeftDragger;
+            var27.setEdgeSize(Math.max(var27.getDefaultEdgeSize(), var26.left));
+            var27 = this.mRightDragger;
+            var27.setEdgeSize(Math.max(var27.getDefaultEdgeSize(), var26.right));
+         }
+      }
+
+      this.mInLayout = false;
+      this.mFirstLayout = false;
+   }
+
+   protected void onMeasure(int var1, int var2) {
+      int var7;
+      int var8;
+      label108: {
+         int var10 = MeasureSpec.getMode(var1);
+         int var9 = MeasureSpec.getMode(var2);
+         int var5 = MeasureSpec.getSize(var1);
+         int var6 = MeasureSpec.getSize(var2);
+         if (var10 == 1073741824) {
+            var7 = var5;
+            var8 = var6;
+            if (var9 == 1073741824) {
+               break label108;
+            }
+         }
+
+         if (!this.isInEditMode()) {
+            throw new IllegalArgumentException("DrawerLayout must be measured with MeasureSpec.EXACTLY.");
+         }
+
+         if (var10 == 0) {
+            var5 = 300;
+         }
+
+         var7 = var5;
+         var8 = var6;
+         if (var9 == 0) {
+            var8 = 300;
+            var7 = var5;
+         }
+      }
+
+      this.setMeasuredDimension(var7, var8);
+      boolean var21;
+      if (this.mLastInsets != null && ViewCompat.getFitsSystemWindows(this)) {
+         var21 = true;
+      } else {
+         var21 = false;
+      }
+
+      int var12 = ViewCompat.getLayoutDirection(this);
+      int var13 = this.getChildCount();
+      int var22 = 0;
+      boolean var20 = false;
+
+      for (boolean var19 = false; var22 < var13; var22++) {
+         View var17 = this.getChildAt(var22);
+         if (var17.getVisibility() != 8) {
+            DrawerLayout.LayoutParams var18 = (DrawerLayout.LayoutParams)var17.getLayoutParams();
+            if (var21) {
+               int var11 = GravityCompat.getAbsoluteGravity(var18.gravity, var12);
+               if (ViewCompat.getFitsSystemWindows(var17)) {
+                  if (VERSION.SDK_INT >= 21) {
+                     WindowInsets var16 = (WindowInsets)this.mLastInsets;
+                     WindowInsets var15;
+                     if (var11 == 3) {
+                        var15 = var16.replaceSystemWindowInsets(
+                           var16.getSystemWindowInsetLeft(), var16.getSystemWindowInsetTop(), 0, var16.getSystemWindowInsetBottom()
+                        );
+                     } else {
+                        var15 = var16;
+                        if (var11 == 5) {
+                           var15 = var16.replaceSystemWindowInsets(
+                              0, var16.getSystemWindowInsetTop(), var16.getSystemWindowInsetRight(), var16.getSystemWindowInsetBottom()
+                           );
+                        }
+                     }
+
+                     var17.dispatchApplyWindowInsets(var15);
+                  }
+               } else if (VERSION.SDK_INT >= 21) {
+                  WindowInsets var27 = (WindowInsets)this.mLastInsets;
+                  WindowInsets var24;
+                  if (var11 == 3) {
+                     var24 = var27.replaceSystemWindowInsets(
+                        var27.getSystemWindowInsetLeft(), var27.getSystemWindowInsetTop(), 0, var27.getSystemWindowInsetBottom()
+                     );
+                  } else {
+                     var24 = var27;
+                     if (var11 == 5) {
+                        var24 = var27.replaceSystemWindowInsets(
+                           0, var27.getSystemWindowInsetTop(), var27.getSystemWindowInsetRight(), var27.getSystemWindowInsetBottom()
+                        );
+                     }
+                  }
+
+                  var18.leftMargin = var24.getSystemWindowInsetLeft();
+                  var18.topMargin = var24.getSystemWindowInsetTop();
+                  var18.rightMargin = var24.getSystemWindowInsetRight();
+                  var18.bottomMargin = var24.getSystemWindowInsetBottom();
+               }
+            }
+
+            if (this.isContentView(var17)) {
+               var17.measure(
+                  MeasureSpec.makeMeasureSpec(var7 - var18.leftMargin - var18.rightMargin, 1073741824),
+                  MeasureSpec.makeMeasureSpec(var8 - var18.topMargin - var18.bottomMargin, 1073741824)
+               );
+            } else {
+               if (!this.isDrawerView(var17)) {
+                  StringBuilder var26 = new StringBuilder();
+                  var26.append("Child ");
+                  var26.append(var17);
+                  var26.append(" at index ");
+                  var26.append(var22);
+                  var26.append(" does not have a valid layout_gravity - must be Gravity.LEFT, Gravity.RIGHT or Gravity.NO_GRAVITY");
+                  throw new IllegalStateException(var26.toString());
+               }
+
+               if (SET_DRAWER_SHADOW_FROM_ELEVATION) {
+                  float var3 = ViewCompat.getElevation(var17);
+                  float var4 = this.mDrawerElevation;
+                  if (var3 != var4) {
+                     ViewCompat.setElevation(var17, var4);
+                  }
+               }
+
+               int var14 = this.getDrawerViewAbsoluteGravity(var17) & 7;
+               boolean var23;
+               if (var14 == 3) {
+                  var23 = true;
+               } else {
+                  var23 = false;
+               }
+
+               if (var23 && var20 || !var23 && var19) {
+                  StringBuilder var25 = new StringBuilder();
+                  var25.append("Child drawer has absolute gravity ");
+                  var25.append(gravityToString(var14));
+                  var25.append(" but this ");
+                  var25.append("DrawerLayout");
+                  var25.append(" already has a drawer view along that edge");
+                  throw new IllegalStateException(var25.toString());
+               }
+
+               if (var23) {
+                  var20 = true;
+               } else {
+                  var19 = true;
+               }
+
+               var17.measure(
+                  getChildMeasureSpec(var1, this.mMinDrawerMargin + var18.leftMargin + var18.rightMargin, var18.width),
+                  getChildMeasureSpec(var2, var18.topMargin + var18.bottomMargin, var18.height)
+               );
+            }
+         }
+      }
+   }
+
+   protected void onRestoreInstanceState(Parcelable var1) {
+      if (!(var1 instanceof DrawerLayout.SavedState)) {
+         super.onRestoreInstanceState(var1);
+      } else {
+         DrawerLayout.SavedState var2 = (DrawerLayout.SavedState)var1;
+         super.onRestoreInstanceState(var2.getSuperState());
+         if (var2.openDrawerGravity != 0) {
+            View var3 = this.findDrawerWithGravity(var2.openDrawerGravity);
+            if (var3 != null) {
+               this.openDrawer(var3);
+            }
+         }
+
+         if (var2.lockModeLeft != 3) {
+            this.setDrawerLockMode(var2.lockModeLeft, 3);
+         }
+
+         if (var2.lockModeRight != 3) {
+            this.setDrawerLockMode(var2.lockModeRight, 5);
+         }
+
+         if (var2.lockModeStart != 3) {
+            this.setDrawerLockMode(var2.lockModeStart, 8388611);
+         }
+
+         if (var2.lockModeEnd != 3) {
+            this.setDrawerLockMode(var2.lockModeEnd, 8388613);
+         }
+      }
+   }
+
+   public void onRtlPropertiesChanged(int var1) {
+      this.resolveShadowDrawables();
+   }
+
+   protected Parcelable onSaveInstanceState() {
+      DrawerLayout.SavedState var5 = new DrawerLayout.SavedState(super.onSaveInstanceState());
+      int var4 = this.getChildCount();
+
+      for (int var1 = 0; var1 < var4; var1++) {
+         DrawerLayout.LayoutParams var6 = (DrawerLayout.LayoutParams)this.getChildAt(var1).getLayoutParams();
+         int var2 = var6.openState;
+         boolean var3 = true;
+         boolean var7;
+         if (var2 == 1) {
+            var7 = true;
+         } else {
+            var7 = false;
+         }
+
+         if (var6.openState != 2) {
+            var3 = false;
+         }
+
+         if (var7 || var3) {
+            var5.openDrawerGravity = var6.gravity;
+            break;
+         }
+      }
+
+      var5.lockModeLeft = this.mLockModeLeft;
+      var5.lockModeRight = this.mLockModeRight;
+      var5.lockModeStart = this.mLockModeStart;
+      var5.lockModeEnd = this.mLockModeEnd;
+      return var5;
+   }
+
+   public boolean onTouchEvent(MotionEvent var1) {
+      this.mLeftDragger.processTouchEvent(var1);
+      this.mRightDragger.processTouchEvent(var1);
+      int var4 = var1.getAction() & 0xFF;
+      boolean var5 = false;
+      if (var4 != 0) {
+         if (var4 != 1) {
+            if (var4 == 3) {
+               this.closeDrawers(true);
+               this.mChildrenCanceledTouch = false;
+            }
+         } else {
+            label25: {
+               float var2 = var1.getX();
+               float var3 = var1.getY();
+               View var6 = this.mLeftDragger.findTopChildUnder((int)var2, (int)var3);
+               if (var6 != null && this.isContentView(var6)) {
+                  var2 -= this.mInitialMotionX;
+                  var3 -= this.mInitialMotionY;
+                  var4 = this.mLeftDragger.getTouchSlop();
+                  if (var2 * var2 + var3 * var3 < (float)(var4 * var4)) {
+                     View var7 = this.findOpenDrawer();
+                     if (var7 != null && this.getDrawerLockMode(var7) != 2) {
+                        break label25;
+                     }
+                  }
+               }
+
+               var5 = true;
+            }
+
+            this.closeDrawers(var5);
+         }
+      } else {
+         float var11 = var1.getX();
+         float var9 = var1.getY();
+         this.mInitialMotionX = var11;
+         this.mInitialMotionY = var9;
+         this.mChildrenCanceledTouch = false;
+      }
+
+      return true;
+   }
+
+   @Override
+   public void open() {
+      this.openDrawer(8388611);
+   }
+
+   public void openDrawer(int var1) {
+      this.openDrawer(var1, true);
+   }
+
+   public void openDrawer(int var1, boolean var2) {
+      View var3 = this.findDrawerWithGravity(var1);
+      if (var3 != null) {
+         this.openDrawer(var3, var2);
+      } else {
+         StringBuilder var4 = new StringBuilder();
+         var4.append("No drawer view found with gravity ");
+         var4.append(gravityToString(var1));
+         throw new IllegalArgumentException(var4.toString());
+      }
+   }
+
+   public void openDrawer(View var1) {
+      this.openDrawer(var1, true);
+   }
+
+   public void openDrawer(View var1, boolean var2) {
+      if (this.isDrawerView(var1)) {
+         DrawerLayout.LayoutParams var4 = (DrawerLayout.LayoutParams)var1.getLayoutParams();
+         if (this.mFirstLayout) {
+            var4.onScreen = 1.0F;
+            var4.openState = 1;
+            this.updateChildrenImportantForAccessibility(var1, true);
+            this.updateChildAccessibilityAction(var1);
+         } else if (var2) {
+            var4.openState |= 2;
+            if (this.checkDrawerViewAbsoluteGravity(var1, 3)) {
+               this.mLeftDragger.smoothSlideViewTo(var1, 0, var1.getTop());
+            } else {
+               this.mRightDragger.smoothSlideViewTo(var1, this.getWidth() - var1.getWidth(), var1.getTop());
+            }
+         } else {
+            this.moveDrawerToOffset(var1, 1.0F);
+            this.updateDrawerState(0, var1);
+            var1.setVisibility(0);
+         }
+
+         this.invalidate();
+      } else {
+         StringBuilder var3 = new StringBuilder();
+         var3.append("View ");
+         var3.append(var1);
+         var3.append(" is not a sliding drawer");
+         throw new IllegalArgumentException(var3.toString());
+      }
+   }
+
+   public void removeDrawerListener(DrawerLayout.DrawerListener var1) {
+      if (var1 != null) {
+         List var2 = this.mListeners;
+         if (var2 != null) {
+            var2.remove(var1);
+         }
+      }
+   }
+
+   public void requestDisallowInterceptTouchEvent(boolean var1) {
+      super.requestDisallowInterceptTouchEvent(var1);
+      if (var1) {
+         this.closeDrawers(true);
+      }
+   }
+
+   public void requestLayout() {
+      if (!this.mInLayout) {
+         super.requestLayout();
+      }
+   }
+
+   public void setChildInsets(Object var1, boolean var2) {
+      this.mLastInsets = var1;
+      this.mDrawStatusBarBackground = var2;
+      if (!var2 && this.getBackground() == null) {
+         var2 = true;
+      } else {
+         var2 = false;
+      }
+
+      this.setWillNotDraw(var2);
+      this.requestLayout();
+   }
+
+   public void setDrawerElevation(float var1) {
+      this.mDrawerElevation = var1;
+
+      for (int var2 = 0; var2 < this.getChildCount(); var2++) {
+         View var3 = this.getChildAt(var2);
+         if (this.isDrawerView(var3)) {
+            ViewCompat.setElevation(var3, this.mDrawerElevation);
+         }
+      }
+   }
+
+   @Deprecated
+   public void setDrawerListener(DrawerLayout.DrawerListener var1) {
+      DrawerLayout.DrawerListener var2 = this.mListener;
+      if (var2 != null) {
+         this.removeDrawerListener(var2);
+      }
+
+      if (var1 != null) {
+         this.addDrawerListener(var1);
+      }
+
+      this.mListener = var1;
+   }
+
+   public void setDrawerLockMode(int var1) {
+      this.setDrawerLockMode(var1, 3);
+      this.setDrawerLockMode(var1, 5);
+   }
+
+   public void setDrawerLockMode(int var1, int var2) {
+      int var3 = GravityCompat.getAbsoluteGravity(var2, ViewCompat.getLayoutDirection(this));
+      if (var2 != 3) {
+         if (var2 != 5) {
+            if (var2 != 8388611) {
+               if (var2 == 8388613) {
+                  this.mLockModeEnd = var1;
+               }
+            } else {
+               this.mLockModeStart = var1;
+            }
+         } else {
+            this.mLockModeRight = var1;
+         }
+      } else {
+         this.mLockModeLeft = var1;
+      }
+
+      if (var1 != 0) {
+         ViewDragHelper var4;
+         if (var3 == 3) {
+            var4 = this.mLeftDragger;
+         } else {
+            var4 = this.mRightDragger;
+         }
+
+         var4.cancel();
+      }
+
+      if (var1 != 1) {
+         if (var1 == 2) {
+            View var5 = this.findDrawerWithGravity(var3);
+            if (var5 != null) {
+               this.openDrawer(var5);
+            }
+         }
+      } else {
+         View var6 = this.findDrawerWithGravity(var3);
+         if (var6 != null) {
+            this.closeDrawer(var6);
+         }
+      }
+   }
+
+   public void setDrawerLockMode(int var1, View var2) {
+      if (this.isDrawerView(var2)) {
+         this.setDrawerLockMode(var1, ((DrawerLayout.LayoutParams)var2.getLayoutParams()).gravity);
+      } else {
+         StringBuilder var3 = new StringBuilder();
+         var3.append("View ");
+         var3.append(var2);
+         var3.append(" is not a drawer with appropriate layout_gravity");
+         throw new IllegalArgumentException(var3.toString());
+      }
+   }
+
+   public void setDrawerShadow(int var1, int var2) {
+      this.setDrawerShadow(ContextCompat.getDrawable(this.getContext(), var1), var2);
+   }
+
+   public void setDrawerShadow(Drawable var1, int var2) {
+      if (!SET_DRAWER_SHADOW_FROM_ELEVATION) {
+         if ((var2 & 8388611) == 8388611) {
+            this.mShadowStart = var1;
+         } else if ((var2 & 8388613) == 8388613) {
+            this.mShadowEnd = var1;
+         } else if ((var2 & 3) == 3) {
+            this.mShadowLeft = var1;
+         } else {
+            if ((var2 & 5) != 5) {
+               return;
+            }
+
+            this.mShadowRight = var1;
+         }
+
+         this.resolveShadowDrawables();
+         this.invalidate();
+      }
+   }
+
+   public void setDrawerTitle(int var1, CharSequence var2) {
+      var1 = GravityCompat.getAbsoluteGravity(var1, ViewCompat.getLayoutDirection(this));
+      if (var1 == 3) {
+         this.mTitleLeft = var2;
+      } else if (var1 == 5) {
+         this.mTitleRight = var2;
+      }
+   }
+
+   void setDrawerViewOffset(View var1, float var2) {
+      DrawerLayout.LayoutParams var3 = (DrawerLayout.LayoutParams)var1.getLayoutParams();
+      if (var2 != var3.onScreen) {
+         var3.onScreen = var2;
+         this.dispatchOnDrawerSlide(var1, var2);
+      }
+   }
+
+   public void setScrimColor(int var1) {
+      this.mScrimColor = var1;
+      this.invalidate();
+   }
+
+   public void setStatusBarBackground(int var1) {
+      Drawable var2;
+      if (var1 != 0) {
+         var2 = ContextCompat.getDrawable(this.getContext(), var1);
+      } else {
+         var2 = null;
+      }
+
+      this.mStatusBarBackground = var2;
+      this.invalidate();
+   }
+
+   public void setStatusBarBackground(Drawable var1) {
+      this.mStatusBarBackground = var1;
+      this.invalidate();
+   }
+
+   public void setStatusBarBackgroundColor(int var1) {
+      this.mStatusBarBackground = new ColorDrawable(var1);
+      this.invalidate();
+   }
+
+   void updateDrawerState(int var1, View var2) {
+      int var6 = this.mLeftDragger.getViewDragState();
+      int var5 = this.mRightDragger.getViewDragState();
+      byte var4 = 2;
+      byte var3;
+      if (var6 != 1 && var5 != 1) {
+         var3 = var4;
+         if (var6 != 2) {
+            if (var5 == 2) {
+               var3 = var4;
+            } else {
+               var3 = 0;
+            }
+         }
+      } else {
+         var3 = 1;
+      }
+
+      if (var2 != null && var1 == 0) {
+         DrawerLayout.LayoutParams var7 = (DrawerLayout.LayoutParams)var2.getLayoutParams();
+         if (var7.onScreen == 0.0F) {
+            this.dispatchOnDrawerClosed(var2);
+         } else if (var7.onScreen == 1.0F) {
+            this.dispatchOnDrawerOpened(var2);
+         }
+      }
+
+      if (var3 != this.mDrawerState) {
+         this.mDrawerState = var3;
+         List var9 = this.mListeners;
+         if (var9 != null) {
+            for (int var8 = var9.size() - 1; var8 >= 0; var8--) {
+               this.mListeners.get(var8).onDrawerStateChanged(var3);
+            }
+         }
+      }
+   }
+
+   class AccessibilityDelegate extends AccessibilityDelegateCompat {
+      private final Rect mTmpRect;
+      final DrawerLayout this$0;
+
+      AccessibilityDelegate(DrawerLayout var1) {
+         this.this$0 = var1;
+         this.mTmpRect = new Rect();
+      }
+
+      private void addChildrenForAccessibility(AccessibilityNodeInfoCompat var1, ViewGroup var2) {
+         int var4 = var2.getChildCount();
+
+         for (int var3 = 0; var3 < var4; var3++) {
+            View var5 = var2.getChildAt(var3);
+            if (DrawerLayout.includeChildForAccessibility(var5)) {
+               var1.addChild(var5);
+            }
+         }
+      }
+
+      private void copyNodeInfoNoChildren(AccessibilityNodeInfoCompat var1, AccessibilityNodeInfoCompat var2) {
+         Rect var3 = this.mTmpRect;
+         var2.getBoundsInScreen(var3);
+         var1.setBoundsInScreen(var3);
+         var1.setVisibleToUser(var2.isVisibleToUser());
+         var1.setPackageName(var2.getPackageName());
+         var1.setClassName(var2.getClassName());
+         var1.setContentDescription(var2.getContentDescription());
+         var1.setEnabled(var2.isEnabled());
+         var1.setFocused(var2.isFocused());
+         var1.setAccessibilityFocused(var2.isAccessibilityFocused());
+         var1.setSelected(var2.isSelected());
+         var1.addAction(var2.getActions());
+      }
+
+      @Override
+      public boolean dispatchPopulateAccessibilityEvent(View var1, AccessibilityEvent var2) {
+         if (var2.getEventType() == 32) {
+            List var4 = var2.getText();
+            View var5 = this.this$0.findVisibleDrawer();
+            if (var5 != null) {
+               int var3 = this.this$0.getDrawerViewAbsoluteGravity(var5);
+               CharSequence var6 = this.this$0.getDrawerTitle(var3);
+               if (var6 != null) {
+                  var4.add(var6);
+               }
+            }
+
+            return true;
+         } else {
+            return super.dispatchPopulateAccessibilityEvent(var1, var2);
+         }
+      }
+
+      @Override
+      public void onInitializeAccessibilityEvent(View var1, AccessibilityEvent var2) {
+         super.onInitializeAccessibilityEvent(var1, var2);
+         var2.setClassName("androidx.drawerlayout.widget.DrawerLayout");
+      }
+
+      @Override
+      public void onInitializeAccessibilityNodeInfo(View var1, AccessibilityNodeInfoCompat var2) {
+         if (DrawerLayout.CAN_HIDE_DESCENDANTS) {
+            super.onInitializeAccessibilityNodeInfo(var1, var2);
+         } else {
+            AccessibilityNodeInfoCompat var3 = AccessibilityNodeInfoCompat.obtain(var2);
+            super.onInitializeAccessibilityNodeInfo(var1, var3);
+            var2.setSource(var1);
+            ViewParent var4 = ViewCompat.getParentForAccessibility(var1);
+            if (var4 instanceof View) {
+               var2.setParent((View)var4);
+            }
+
+            this.copyNodeInfoNoChildren(var2, var3);
+            var3.recycle();
+            this.addChildrenForAccessibility(var2, (ViewGroup)var1);
+         }
+
+         var2.setClassName("androidx.drawerlayout.widget.DrawerLayout");
+         var2.setFocusable(false);
+         var2.setFocused(false);
+         var2.removeAction(AccessibilityNodeInfoCompat.AccessibilityActionCompat.ACTION_FOCUS);
+         var2.removeAction(AccessibilityNodeInfoCompat.AccessibilityActionCompat.ACTION_CLEAR_FOCUS);
+      }
+
+      @Override
+      public boolean onRequestSendAccessibilityEvent(ViewGroup var1, View var2, AccessibilityEvent var3) {
+         return !DrawerLayout.CAN_HIDE_DESCENDANTS && !DrawerLayout.includeChildForAccessibility(var2)
+            ? false
+            : super.onRequestSendAccessibilityEvent(var1, var2, var3);
+      }
+   }
+
+   static final class ChildAccessibilityDelegate extends AccessibilityDelegateCompat {
+      @Override
+      public void onInitializeAccessibilityNodeInfo(View var1, AccessibilityNodeInfoCompat var2) {
+         super.onInitializeAccessibilityNodeInfo(var1, var2);
+         if (!DrawerLayout.includeChildForAccessibility(var1)) {
+            var2.setParent(null);
+         }
+      }
+   }
+
+   public interface DrawerListener {
+      void onDrawerClosed(View var1);
+
+      void onDrawerOpened(View var1);
+
+      void onDrawerSlide(View var1, float var2);
+
+      void onDrawerStateChanged(int var1);
+   }
+
+   public static class LayoutParams extends MarginLayoutParams {
+      private static final int FLAG_IS_CLOSING = 4;
+      private static final int FLAG_IS_OPENED = 1;
+      private static final int FLAG_IS_OPENING = 2;
+      public int gravity = 0;
+      boolean isPeeking;
+      float onScreen;
+      int openState;
+
+      public LayoutParams(int var1, int var2) {
+         super(var1, var2);
+      }
+
+      public LayoutParams(int var1, int var2, int var3) {
+         this(var1, var2);
+         this.gravity = var3;
+      }
+
+      public LayoutParams(Context var1, AttributeSet var2) {
+         super(var1, var2);
+         TypedArray var3 = var1.obtainStyledAttributes(var2, DrawerLayout.LAYOUT_ATTRS);
+         this.gravity = var3.getInt(0, 0);
+         var3.recycle();
+      }
+
+      public LayoutParams(android.view.ViewGroup.LayoutParams var1) {
+         super(var1);
+      }
+
+      public LayoutParams(MarginLayoutParams var1) {
+         super(var1);
+      }
+
+      public LayoutParams(DrawerLayout.LayoutParams var1) {
+         super(var1);
+         this.gravity = var1.gravity;
+      }
+   }
+
+   protected static class SavedState extends AbsSavedState {
+      public static final Creator<DrawerLayout.SavedState> CREATOR = new ClassLoaderCreator<DrawerLayout.SavedState>() {
+         public DrawerLayout.SavedState createFromParcel(Parcel var1) {
+            return new DrawerLayout.SavedState(var1, null);
+         }
+
+         public DrawerLayout.SavedState createFromParcel(Parcel var1, ClassLoader var2) {
+            return new DrawerLayout.SavedState(var1, var2);
+         }
+
+         public DrawerLayout.SavedState[] newArray(int var1) {
+            return new DrawerLayout.SavedState[var1];
+         }
+      };
+      int lockModeEnd;
+      int lockModeLeft;
+      int lockModeRight;
+      int lockModeStart;
+      int openDrawerGravity = 0;
+
+      public SavedState(Parcel var1, ClassLoader var2) {
+         super(var1, var2);
+         this.openDrawerGravity = var1.readInt();
+         this.lockModeLeft = var1.readInt();
+         this.lockModeRight = var1.readInt();
+         this.lockModeStart = var1.readInt();
+         this.lockModeEnd = var1.readInt();
+      }
+
+      public SavedState(Parcelable var1) {
+         super(var1);
+      }
+
+      @Override
+      public void writeToParcel(Parcel var1, int var2) {
+         super.writeToParcel(var1, var2);
+         var1.writeInt(this.openDrawerGravity);
+         var1.writeInt(this.lockModeLeft);
+         var1.writeInt(this.lockModeRight);
+         var1.writeInt(this.lockModeStart);
+         var1.writeInt(this.lockModeEnd);
+      }
+   }
+
+   public abstract static class SimpleDrawerListener implements DrawerLayout.DrawerListener {
+      @Override
+      public void onDrawerClosed(View var1) {
+      }
+
+      @Override
+      public void onDrawerOpened(View var1) {
+      }
+
+      @Override
+      public void onDrawerSlide(View var1, float var2) {
+      }
+
+      @Override
+      public void onDrawerStateChanged(int var1) {
+      }
+   }
+
+   private class ViewDragCallback extends ViewDragHelper.Callback {
+      private final int mAbsGravity;
+      private ViewDragHelper mDragger;
+      private final Runnable mPeekRunnable;
+      final DrawerLayout this$0;
+
+      ViewDragCallback(DrawerLayout var1, int var2) {
+         this.this$0 = var1;
+         this.mPeekRunnable = new Runnable(this) {
+            final DrawerLayout.ViewDragCallback this$1;
+
+            {
+               this.this$1 = var1;
+            }
+
+            @Override
+            public void run() {
+               this.this$1.peekDrawer();
+            }
+         };
+         this.mAbsGravity = var2;
+      }
+
+      private void closeOtherDrawer() {
+         int var2 = this.mAbsGravity;
+         byte var1 = 3;
+         if (var2 == 3) {
+            var1 = 5;
+         }
+
+         View var3 = this.this$0.findDrawerWithGravity(var1);
+         if (var3 != null) {
+            this.this$0.closeDrawer(var3);
+         }
+      }
+
+      @Override
+      public int clampViewPositionHorizontal(View var1, int var2, int var3) {
+         if (this.this$0.checkDrawerViewAbsoluteGravity(var1, 3)) {
+            return Math.max(-var1.getWidth(), Math.min(var2, 0));
+         } else {
+            var3 = this.this$0.getWidth();
+            return Math.max(var3 - var1.getWidth(), Math.min(var2, var3));
+         }
+      }
+
+      @Override
+      public int clampViewPositionVertical(View var1, int var2, int var3) {
+         return var1.getTop();
+      }
+
+      @Override
+      public int getViewHorizontalDragRange(View var1) {
+         int var2;
+         if (this.this$0.isDrawerView(var1)) {
+            var2 = var1.getWidth();
+         } else {
+            var2 = 0;
+         }
+
+         return var2;
+      }
+
+      @Override
+      public void onEdgeDragStarted(int var1, int var2) {
+         View var3;
+         if ((var1 & 1) == 1) {
+            var3 = this.this$0.findDrawerWithGravity(3);
+         } else {
+            var3 = this.this$0.findDrawerWithGravity(5);
+         }
+
+         if (var3 != null && this.this$0.getDrawerLockMode(var3) == 0) {
+            this.mDragger.captureChildView(var3, var2);
+         }
+      }
+
+      @Override
+      public boolean onEdgeLock(int var1) {
+         return false;
+      }
+
+      @Override
+      public void onEdgeTouched(int var1, int var2) {
+         this.this$0.postDelayed(this.mPeekRunnable, 160L);
+      }
+
+      @Override
+      public void onViewCaptured(View var1, int var2) {
+         ((DrawerLayout.LayoutParams)var1.getLayoutParams()).isPeeking = false;
+         this.closeOtherDrawer();
+      }
+
+      @Override
+      public void onViewDragStateChanged(int var1) {
+         this.this$0.updateDrawerState(var1, this.mDragger.getCapturedView());
+      }
+
+      @Override
+      public void onViewPositionChanged(View var1, int var2, int var3, int var4, int var5) {
+         var3 = var1.getWidth();
+         float var6;
+         if (this.this$0.checkDrawerViewAbsoluteGravity(var1, 3)) {
+            var6 = (float)(var2 + var3);
+         } else {
+            var6 = (float)(this.this$0.getWidth() - var2);
+         }
+
+         var6 /= (float)var3;
+         this.this$0.setDrawerViewOffset(var1, var6);
+         byte var7;
+         if (var6 == 0.0F) {
+            var7 = 4;
+         } else {
+            var7 = 0;
+         }
+
+         var1.setVisibility(var7);
+         this.this$0.invalidate();
+      }
+
+      @Override
+      public void onViewReleased(View var1, float var2, float var3) {
+         var3 = this.this$0.getDrawerViewOffset(var1);
+         int var6 = var1.getWidth();
+         int var8;
+         if (this.this$0.checkDrawerViewAbsoluteGravity(var1, 3)) {
+            float var9;
+            var8 = (var9 = var2 - 0.0F) == 0.0F ? 0 : (var9 < 0.0F ? -1 : 1);
+            if (var8 > 0 || var8 == 0 && var3 > 0.5F) {
+               var8 = 0;
+            } else {
+               var8 = -var6;
+            }
+         } else {
+            label21: {
+               int var5 = this.this$0.getWidth();
+               if (!(var2 < 0.0F)) {
+                  var8 = var5;
+                  if (var2 != 0.0F) {
+                     break label21;
+                  }
+
+                  var8 = var5;
+                  if (!(var3 > 0.5F)) {
+                     break label21;
+                  }
+               }
+
+               var8 = var5 - var6;
+            }
+         }
+
+         this.mDragger.settleCapturedViewAt(var8, var1.getTop());
+         this.this$0.invalidate();
+      }
+
+      void peekDrawer() {
+         int var3 = this.mDragger.getEdgeSize();
+         int var1 = this.mAbsGravity;
+         int var2 = 0;
+         boolean var6;
+         if (var1 == 3) {
+            var6 = true;
+         } else {
+            var6 = false;
+         }
+
+         View var4;
+         if (var6) {
+            var4 = this.this$0.findDrawerWithGravity(3);
+            if (var4 != null) {
+               var2 = -var4.getWidth();
+            }
+
+            var2 += var3;
+         } else {
+            var4 = this.this$0.findDrawerWithGravity(5);
+            var2 = this.this$0.getWidth() - var3;
+         }
+
+         if (var4 != null && (var6 && var4.getLeft() < var2 || !var6 && var4.getLeft() > var2) && this.this$0.getDrawerLockMode(var4) == 0) {
+            DrawerLayout.LayoutParams var5 = (DrawerLayout.LayoutParams)var4.getLayoutParams();
+            this.mDragger.smoothSlideViewTo(var4, var2, var4.getTop());
+            var5.isPeeking = true;
+            this.this$0.invalidate();
+            this.closeOtherDrawer();
+            this.this$0.cancelChildViewTouch();
+         }
+      }
+
+      public void removeCallbacks() {
+         this.this$0.removeCallbacks(this.mPeekRunnable);
+      }
+
+      public void setDragger(ViewDragHelper var1) {
+         this.mDragger = var1;
+      }
+
+      @Override
+      public boolean tryCaptureView(View var1, int var2) {
+         boolean var3;
+         if (this.this$0.isDrawerView(var1) && this.this$0.checkDrawerViewAbsoluteGravity(var1, this.mAbsGravity) && this.this$0.getDrawerLockMode(var1) == 0) {
+            var3 = true;
+         } else {
+            var3 = false;
+         }
+
+         return var3;
+      }
+   }
+}

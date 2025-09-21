@@ -1,0 +1,7 @@
+package com.umeng.analytics.pro;
+
+public final class bb {
+   public static final byte a = 1;
+   public static final byte b = 2;
+   public static final byte c = 3;
+}

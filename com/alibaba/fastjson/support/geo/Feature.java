@@ -1,0 +1,43 @@
+package com.alibaba.fastjson.support.geo;
+
+import com.alibaba.fastjson.annotation.JSONType;
+import java.util.LinkedHashMap;
+import java.util.Map;
+
+@JSONType(
+   orders = {"type", "id", "bbox", "coordinates", "properties"},
+   typeName = "Feature"
+)
+public class Feature extends Geometry {
+   private Geometry geometry;
+   private String id;
+   private Map<String, String> properties = new LinkedHashMap<>();
+
+   public Feature() {
+      super("Feature");
+   }
+
+   public Geometry getGeometry() {
+      return this.geometry;
+   }
+
+   public String getId() {
+      return this.id;
+   }
+
+   public Map<String, String> getProperties() {
+      return this.properties;
+   }
+
+   public void setGeometry(Geometry var1) {
+      this.geometry = var1;
+   }
+
+   public void setId(String var1) {
+      this.id = var1;
+   }
+
+   public void setProperties(Map<String, String> var1) {
+      this.properties = var1;
+   }
+}
